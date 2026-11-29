@@ -80,6 +80,7 @@ jobs:
 
       - name: 上传产物
         uses: actions/upload-artifact@v7
+          retention-days: 7
         with:
           name: windows-nsis
           path: target/release/bundle/nsis/*.exe
