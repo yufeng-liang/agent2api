@@ -50,55 +50,6 @@ env:
   RUST_BACKTRACE: 1
 
 jobs:
-  # ── macOS ─────────────────────────────────────────────────
-  macos:
-    # macos-latest 是 Apple Silicon（M1）。这里用 universal 目标同时产出
-    # x86_64 与 aarch64 两个架构并合并，Intel 与 M 芯片都能原生运行 ——
-    # 代价是 Rust 部分要编两遍，缓存命中时约十几分钟。
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@v7
-
-      - name: 安装 Node
-        uses: actions/setup-node@v7
-        with:
-          node-version: '22'
-          # 依赖在 desktop-tauri/ 下（根 package.json 没有依赖），必须显式指路
-          cache: npm
-          cache-dependency-path: desktop-tauri/package-lock.json
-
-      - name: 安装 Rust
-        uses: dtolnay/rust-toolchain@stable
-        with:
-          # universal 需要两个目标都装上（合并时两个架构各编一遍）
-          targets: aarch64-apple-darwin,x86_64-apple-darwin
-
-      # 缓存 Rust 依赖：冷编译约 10 分钟，命中后大幅缩短。
-      # key 里带上 Cargo.lock 的哈希，依赖变动时自动失效。
-      # target 路径按 .cargo/config.toml 的 target-dir 指向仓库根的 target/
-      - name: 缓存 Rust 依赖
-        uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: desktop-tauri/src-tauri -> ../../target
-
-      - name: 安装桌面端依赖
-        run: npm --prefix desktop-tauri ci
-
-      # 不走 tauri-action：它的默认脚本是 `npm run tauri build`，而本项目的
-      # package.json 里那条脚本叫 `build`（见 desktop-tauri/package.json）。
-      # 直接用 CLI 更直白，也少一层 action 的版本耦合。
-      - name: 构建 macOS 安装包
-        run: npm --prefix desktop-tauri run build -- --target universal-apple-darwin
-
-      - name: 上传产物
-        uses: actions/upload-artifact@v7
-        with:
-          name: macos-universal
-          # 只取 .dmg：bundle 目录下还有 .app 与 .dSYM 等调试产物，
-          # 它们不是分发形态（用户要的是 dmg），传上去只会白占存储
-          path: target/universal-apple-darwin/release/bundle/dmg/*.dmg
-          if-no-files-found: error
-
   # ── Windows ─────────────────────────────────────────────────
   windows:
     runs-on: windows-latest
